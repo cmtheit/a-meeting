@@ -69,3 +69,7 @@ coverage/
 *.seed
 *.pid.lock
 
+# Deployment archives
+*.tar.gz
+meeting-frontend-*.tar.gz
+
