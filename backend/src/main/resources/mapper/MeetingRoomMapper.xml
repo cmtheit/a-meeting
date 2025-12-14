@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.meeting.mapper.MeetingRoomMapper">
+
+    <resultMap id="BaseResultMap" type="com.meeting.entity.MeetingRoom">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="location" property="location" jdbcType="VARCHAR"/>
+        <result column="capacity" property="capacity" jdbcType="INTEGER"/>
+        <result column="area" property="area" jdbcType="DECIMAL"/>
+        <result column="purpose" property="purpose" jdbcType="VARCHAR"/>
+        <result column="equipment" property="equipment" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, location, capacity, area, purpose, equipment, description, status, create_time, update_time
+    </sql>
+
+    <!-- 查询所有会议室 -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM meeting_room
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 根据ID查询会议室 -->
+    <select id="selectById" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM meeting_room
+        WHERE id = #{id}
+    </select>
+
+    <!-- 查询可用会议室（根据时间、人数筛选） -->
+    <select id="selectAvailableRooms" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM meeting_room
+        WHERE status = 0
+        AND capacity >= #{capacity}
+        AND id NOT IN (
+            SELECT room_id
+            FROM meeting
+            WHERE status = 1
+            AND (
+                (start_time &lt; #{endTime} AND end_time &gt; #{startTime})
+            )
+        )
+        ORDER BY capacity ASC
+    </select>
+
+    <!-- 插入会议室 -->
+    <insert id="insert" parameterType="com.meeting.entity.MeetingRoom" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO meeting_room
+        (name, location, capacity, area, purpose, equipment, description, status, create_time, update_time)
+        VALUES
+        (#{name}, #{location}, #{capacity}, #{area}, #{purpose}, #{equipment}, #{description}, #{status}, NOW(), NOW())
+    </insert>
+
+    <!-- 更新会议室 -->
+    <update id="update" parameterType="com.meeting.entity.MeetingRoom">
+        UPDATE meeting_room
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="capacity != null">capacity = #{capacity},</if>
+            <if test="area != null">area = #{area},</if>
+            <if test="purpose != null">purpose = #{purpose},</if>
+            <if test="equipment != null">equipment = #{equipment},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除会议室 -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM meeting_room WHERE id = #{id}
+    </delete>
+
+</mapper>
+

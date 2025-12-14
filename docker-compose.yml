@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  # MySQL 数据库（内部网络，不暴露端口）
+  mysql:
+    image: mysql:8.0
+    container_name: meeting-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: meeting_db
+      MYSQL_USER: meeting_user
+      MYSQL_PASSWORD: meeting_pass
+      TZ: Asia/Shanghai
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/src/main/resources/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    networks:
+      - meeting-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # 不暴露端口，仅内部网络访问
+
+  # 后端服务（暴露端口供外部访问）
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: meeting-backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/meeting_db?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"  # 仅暴露后端服务端口
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - meeting-network
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  # 内部网络，MySQL 和 Backend 在此网络中通信
+  meeting-network:
+    driver: bridge
+    internal: false  # false 允许后端访问外部，但 MySQL 不暴露端口
+

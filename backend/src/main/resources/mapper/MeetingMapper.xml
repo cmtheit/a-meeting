@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.meeting.mapper.MeetingMapper">
+
+    <resultMap id="BaseResultMap" type="com.meeting.entity.Meeting">
+        <id column="id" property="id" jdbcType="BIGINT"/>
+        <result column="title" property="title" jdbcType="VARCHAR"/>
+        <result column="description" property="description" jdbcType="VARCHAR"/>
+        <result column="start_time" property="startTime" jdbcType="TIMESTAMP"/>
+        <result column="end_time" property="endTime" jdbcType="TIMESTAMP"/>
+        <result column="room_id" property="roomId" jdbcType="BIGINT"/>
+        <result column="location" property="location" jdbcType="VARCHAR"/>
+        <result column="organizer" property="organizer" jdbcType="VARCHAR"/>
+        <result column="attendee_count" property="attendeeCount" jdbcType="INTEGER"/>
+        <result column="status" property="status" jdbcType="INTEGER"/>
+        <result column="applicant_id" property="applicantId" jdbcType="BIGINT"/>
+        <result column="approver_id" property="approverId" jdbcType="BIGINT"/>
+        <result column="reject_reason" property="rejectReason" jdbcType="VARCHAR"/>
+        <result column="create_time" property="createTime" jdbcType="TIMESTAMP"/>
+        <result column="update_time" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, title, description, start_time, end_time, room_id, location, organizer, attendee_count, status, applicant_id, approver_id, reject_reason, create_time, update_time
+    </sql>
+
+    <!-- 查询所有会议（包括所有状态：待审批、已批准、已拒绝、已取消） -->
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM meeting
+        ORDER BY 
+        CASE 
+            WHEN status = 0 THEN 1  -- 待审批优先
+            WHEN status = 1 THEN 2  -- 已批准
+            WHEN status = 2 THEN 3  -- 已拒绝
+            WHEN status = 3 THEN 4  -- 已取消
+            ELSE 5
+        END,
+        create_time DESC
+    </select>
+
+    <!-- 根据ID查询会议 -->
+    <select id="selectById" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM meeting
+        WHERE id = #{id}
+    </select>
+
+    <!-- 插入会议 -->
+    <insert id="insert" parameterType="com.meeting.entity.Meeting" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO meeting
+        (title, description, start_time, end_time, room_id, location, organizer, attendee_count, status, applicant_id, create_time, update_time)
+        VALUES
+        (#{title}, #{description}, #{startTime}, #{endTime}, #{roomId}, #{location}, #{organizer}, #{attendeeCount}, #{status}, #{applicantId}, NOW(), NOW())
+    </insert>
+
+    <!-- 更新会议 -->
+    <update id="update" parameterType="com.meeting.entity.Meeting">
+        UPDATE meeting
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="startTime != null">start_time = #{startTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="roomId != null">room_id = #{roomId},</if>
+            <if test="location != null">location = #{location},</if>
+            <if test="organizer != null">organizer = #{organizer},</if>
+            <if test="attendeeCount != null">attendee_count = #{attendeeCount},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="applicantId != null">applicant_id = #{applicantId},</if>
+            <if test="approverId != null">approver_id = #{approverId},</if>
+            <if test="rejectReason != null">reject_reason = #{rejectReason},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID删除会议 -->
+    <delete id="deleteById" parameterType="java.lang.Long">
+        DELETE FROM meeting WHERE id = #{id}
+    </delete>
+    
+    <!-- 根据申请人ID查询会议 -->
+    <select id="selectByApplicantId" parameterType="java.lang.Long" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM meeting
+        WHERE applicant_id = #{applicantId}
+        ORDER BY create_time DESC
+    </select>
+    
+    <!-- 查询待审批的会议 -->
+    <select id="selectPendingMeetings" resultMap="BaseResultMap">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM meeting
+        WHERE status = 0
+        ORDER BY create_time ASC
+    </select>
+    
+    <!-- 检查会议室时间冲突 -->
+    <select id="checkTimeConflict" resultType="int">
+        SELECT COUNT(*)
+        FROM meeting
+        WHERE room_id = #{roomId}
+        AND status = 1
+        AND (
+            (start_time &lt; #{endTime} AND end_time &gt; #{startTime})
+        )
+        <if test="excludeMeetingId != null">
+            AND id != #{excludeMeetingId}
+        </if>
+    </select>
+
+</mapper>
+
